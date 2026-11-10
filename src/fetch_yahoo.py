@@ -42,13 +42,22 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--start", default="2007-01-01")
     ap.add_argument("--end", default=pd.Timestamp.today().strftime("%Y-%m-%d"))
+    ap.add_argument("--only", default=None,
+                    help="comma list of daily series to fetch, e.g. VIX,VIX9D (skips everything else)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     end = (pd.Timestamp(a.end) + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
-    for sym, name in [("NQ=F", "NQ_F"), ("^NDX", "NDX"), ("^IRX", "IRX"), ("^VXN", "VXN")]:
+    daily = [("NQ=F", "NQ_F"), ("^NDX", "NDX"), ("^IRX", "IRX"), ("^VXN", "VXN"),
+             ("^VIX", "VIX"), ("^VIX9D", "VIX9D")]       # VIX9D / VIX: weekly-option term structure
+    if a.only:
+        want = set(a.only.split(","))
+        daily = [d for d in daily if d[1] in want]
+    for sym, name in daily:
         df = chart(sym, "1d", a.start, end)
         df.to_csv(os.path.join(a.out, f"{name}_1d.csv"), index=False)
         print(name, "1d", len(df), df.ts.iloc[0].date(), df.ts.iloc[-1].date())
+    if a.only:
+        return
     # long daily history for the 1986-2025 model estimate (history_estimate.py)
     for sym, name in [("^NDX", "NDX_long"), ("^IRX", "IRX_long")]:
         df = chart(sym, "1d", "1985-01-01", end)

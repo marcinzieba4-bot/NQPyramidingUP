@@ -1,0 +1,9 @@
+scenario,label,calls,futures_fees,option_pnl,option_costs,unit_trades,mnq_contracts_traded,mnq_calls_sold,max_units,total,avg_per_year,max_drawdown,dd_peak,dd_trough,calmar,worst_year,losing_years,call_iv_over_vxn
+A0,Backtest as reported (no calls),False,10165.754,0.0,0.0,1506,40663.018,0.0,19,1104441.466,58639.364,-216716.678,2018-08-30,2019-10-10,0.271,-129223.457,6,
+A,Backtest as reported,True,10165.754,302029.402,97529.968,1506,40663.018,56987.004,19,1406470.868,74675.353,-183451.59,2024-07-11,2025-06-19,0.407,-97133.287,6,0.84
+B0,"+ whole MNQ contracts, tastytrade futures fees (no calls)",False,8177.624,0.0,0.0,1506,41108.0,0.0,19,1113732.69,59132.673,-223269.008,2020-09-02,2020-11-02,0.265,-122776.126,6,
+B,"+ whole MNQ contracts, tastytrade futures fees",True,8177.624,308440.601,98706.279,1506,41108.0,57696.0,19,1422173.291,75509.06,-196402.727,2020-09-02,2020-11-02,0.384,-92325.105,6,0.84
+C,"+ tastytrade option fees, spreads, assignment",True,8177.624,357858.722,49288.159,1506,41108.0,57696.0,19,1471591.411,78132.872,-197136.284,2020-09-02,2020-11-02,0.396,-91497.834,6,0.84
+D,"+ weekly implied vol (9-day term structure, steeper skew)",True,8177.624,-39709.198,49104.357,1506,41108.0,57696.0,19,1074023.492,57024.348,-218720.38,2020-09-02,2020-11-02,0.261,-108500.802,6,0.742
+E0,"Pessimistic: wider option spreads, 1 pt futures slippage (no calls)",False,8281.256,0.0,0.0,1525,41974.0,0.0,19,1070358.192,56829.742,-224790.987,2020-09-02,2020-11-02,0.253,-124670.562,7,
+E,"Pessimistic: wider option spreads, 1 pt futures slippage",True,8281.256,-57725.706,72561.484,1525,41974.0,58042.0,19,1012632.486,53764.845,-221330.682,2020-09-02,2020-11-02,0.243,-111252.276,6,0.742

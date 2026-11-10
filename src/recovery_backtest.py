@@ -48,6 +48,10 @@ class RecoveryConfig:
     unit_notional: float | None = None  # if set: each run is sized so 1 unit = this many USD of NQ
                                         # at the run's starting point (fractional contracts, no
                                         # reinvestment); None = 1 NQ contract per unit
+    lot: float | None = None          # with unit_notional: round each run's size to whole lots of this
+                                        # many NQ contracts (0.1 = whole MNQ), at least one lot
+    fee_bp: float | None = None       # with unit_notional: fees per side as basis points of the notional
+                                        # traded (replaces `commission`), e.g. today's MNQ fees / notional
 
     def label(self):
         tp = "none" if self.take_profit is None else f"{self.take_profit*100:g}%"
@@ -151,8 +155,13 @@ class RecoveryPyramid:
         """fixed-notional sizing: 1 unit = unit_notional USD of NQ at this run's start."""
         if getattr(self.cfg, "unit_notional", None):
             contracts = self.cfg.unit_notional / (self.P0 * self.cfg.point_value)
+            lot = getattr(self.cfg, "lot", None)
+            if lot:
+                contracts = max(1, round(contracts / lot)) * lot
             self.pv = self.cfg.point_value * contracts
             self.comm = self.cfg.commission * contracts
+            if getattr(self.cfg, "fee_bp", None) is not None:
+                self.comm = self.cfg.fee_bp / 1e4 * self.P0 * self.pv
 
     def _start(self, ts, fill):
         self._size_run()

@@ -4,9 +4,32 @@
 
 All dollar figures are for **1 unit = 1 NQ contract ($20 per point)**. **For MNQ, divide every dollar figure by 10.** Figures are net of costs (0.5 pt slippage plus $2.50 commission per contract per side). The 2026 run stops at the **November 2, 2026** close (year to date).
 
-**Start here:** [Which version is best? Sized properly](#which-version-is-best-sized-properly-100k-per-unit-no-reinvestment) compares every version at a constant $100k per unit (Calmar ratio and the account size you need). The chosen version with 20-delta calls is in [The chosen version with 20-delta calls](#the-chosen-version-with-20-delta-calls-sized-at-100k-per-unit).
+**Start here:** [Trading it at tastytrade, together with the put selling](#trading-it-at-tastytrade-together-with-the-put-selling) checks whether the Calmar holds up with real costs and option prices. [Which version is best? Sized properly](#which-version-is-best-sized-properly-100k-per-unit-no-reinvestment) compares every version at a constant $100k per unit (Calmar ratio and the account size you need). The chosen version with 20-delta calls is in [The chosen version with 20-delta calls](#the-chosen-version-with-20-delta-calls-sized-at-100k-per-unit).
 
 **Also:** a version that only starts the pyramid when NQ recovers from a 5% pullback is in [Only trading recoveries from 5% pullbacks](#only-trading-recoveries-from-5-pullbacks). The same strategy over 2008 to 2026, with variants and covered calls, is in [2008 to 2026](#2008-to-2026-recovery-entries-variants-and-covered-calls). A breakout version (beat the 1-year high after a 3% pullback, +5% target, 0.5% steps) is in [Breakout entries](#breakout-entries-beating-the-1-year-high-after-a-3-pullback). Entering at 30% of the rebound, with 20-delta calls, is in [Recovery entries at 30%](#recovery-entries-at-30-of-the-rebound-with-20-delta-calls).
+
+## Trading it at tastytrade, together with the put selling
+
+This section checks whether the chosen version's Calmar holds up when traded at tastytrade, alone and combined with the quarterly 3-month ATM put selling of the companion study ([Nq3MPutSelling](https://github.com/marcinzieba4-bot/Nq3MPutSelling)). Runner: `src/run_tastytrade.py`, outputs in `results/tastytrade/`.
+
+**Costs at tastytrade** (pricing page and fee schedule updated 28 Oct 2026): MNQ futures and MNQ options cost $0.75 commission + $0.30 clearing + about $0.35 CME exchange fee + $0.01 NFA, about $1.41 per contract per side. That is 0.25 bp of notional at NQ 28,128. Margin is the CME overnight (SPAN) requirement; CME's NQ estimate was $43,430 on $624,945 of notional (about 7%). At today's prices one $100k unit is 2 MNQ.
+
+**Step by step, per $100k unit.** "Alone" uses 1-minute data from 2 Jan 2008; "+ 2 put units" uses daily closes from 20 Mar 2008, with the put study's P&L. Costs are charged at today's index level as a share of notional or premium.
+
+| Step | Profit per year | Worst drawdown | Calmar alone | Calmar + 2 put units |
+|---|---|---|---|---|
+| A. Backtest as reported (weekly 20-delta calls at 0.9 x VXN) | $74,675 | -$183,452 | 0.41 | 0.50 |
+| B. Whole MNQ contracts, tastytrade futures fees | $75,509 | -$196,403 | 0.38 | 0.47 |
+| C. + MNQ option fees, spreads of max(1 pt, 1.5% of premium), assignment | $78,133 | -$197,136 | 0.40 | 0.48 |
+| **D. + weekly implied vol (VIX9D/VIX term structure, short-dated skew)** | **$57,024** | **-$218,720** | **0.26** | **0.35** |
+| E. Pessimistic: spreads max(1.5 pt, 3%), 1 pt futures slippage | $53,765 | -$221,331 | 0.24 | 0.33 |
+| No calls, at tastytrade | $59,133 | -$223,269 | 0.26 | 0.39 |
+
+* **Costs barely matter.** Fees, spreads and whole contracts move the Calmar by about 0.01.
+* **The weekly call price does.** The backtest effectively sold the 20-delta weekly call at an implied vol of 0.84 x VXN. With the 9-day term structure (VIX9D/VIX averaged 0.946) and a skew sqrt(30/7) steeper for 7-day options, it is about 0.74 x VXN. The break-even is 0.74 x VXN for the pyramid alone and 0.77 x VXN with 2 put units (`call_iv_breakeven.csv`). At 0.74 x VXN the calls add nothing.
+* **Robustness** (`robustness.csv`): for "no calls + 2 put units", the Calmar is 0.39 over the full period, 0.38 in 2008-2016 and 0.47 in 2017-2026. A block bootstrap of monthly P&L gives 0.14 / 0.39 / 0.72 at the 5th / 50th / 95th percentile, and the worst drawdown is beyond -$335k in 1 of 20 paths (-$204k in the backtest).
+
+**What to take from it:** plan on a Calmar of about 0.25 alone and 0.35-0.40 with 2 put units. Sell weekly calls only when the 20-delta weekly MNQ call trades at 0.80 x VXN or more. Hold about $450k per pyramid unit + 2 put units (2 MNQ per level and 4 MNQ puts at today's prices), or about half that at half size.
 
 ## Which version is best? Sized properly: $100k per unit, no reinvestment
 
@@ -771,6 +794,16 @@ python3 src/run_sizing.py --dukascopy data/dukascopy/USATECHIDXUSD_1min_mid.csv.
 python3 src/run_best_calls.py --dukascopy data/dukascopy/USATECHIDXUSD_1min_mid.csv.gz --histdata data/histdata/NSXUSD_1min.csv.gz --hf data/hf_nasdaq60 --yahoo data/yahoo --out results
 ```
 
+For the tastytrade check, also fetch VIX and VIX9D, and pass the put study's `results/combo_pyramid_daily.csv`:
+
+```bash
+python3 src/fetch_yahoo.py --out data/yahoo --only VIX,VIX9D
+```
+
+```bash
+python3 src/run_tastytrade.py --dukascopy data/dukascopy/USATECHIDXUSD_1min_mid.csv.gz --histdata data/histdata/NSXUSD_1min.csv.gz --hf data/hf_nasdaq60 --yahoo data/yahoo --puts-daily ../Nq3MPutSelling/results/combo_pyramid_daily.csv --out results
+```
+
 ```bash
 python3 src/make_charts.py --results results && python3 src/report_tables.py --results results
 ```
@@ -790,6 +823,7 @@ The Dukascopy download (about 3,500 small files) throttles. The script retries a
 | `src/long_history.py`, `src/run_long.py` | 2008–2026: stitched yearly NQ series from three sources; recovery strategy, variants, covered calls |
 | `src/run_best_calls.py` | The chosen version at $100k per unit, with 20-delta 30-day / 7-day calls and the option-price stress test |
 | `src/run_sizing.py` | Every version at $100k per unit (no reinvestment): Calmar ranking, drawdowns, daily equity |
+| `src/run_tastytrade.py` | The chosen version at tastytrade costs (whole MNQ, fees, option spreads, weekly implied vol), the weekly-call break-even, and the combination with the put study, with bootstrap and rolling robustness checks |
 | `src/run_variant.py` | Any recovery setting on 2008–2026 in one command: both modes, neighbours, 20-delta calls with a pricing stress test |
 | `src/breakout_backtest.py`, `src/run_breakout.py` | 1-year-high breakout version: rules (with self-tests), runner, variants and grid |
 | `src/options_overlay.py`, `src/calls_sensitivity.py` | Covered-call overlay (Black-76 priced from VXN, with self-tests) and its stress test |

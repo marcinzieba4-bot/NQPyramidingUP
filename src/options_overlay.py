@@ -17,6 +17,9 @@ Mechanics, per contract:
   * if the call expires while the contract is still held, it settles at intrinsic
     value and a new call is sold (roll)
   * costs per option trade: max(0.5 pt, 1% of premium) of spread + $2.50 commission
+  * optional (realism runs): a 9-day/30-day term-structure factor on the ATM vol, a steeper skew
+    for short expiries, and a cost when an expiring call is in the money (assignment takes the
+    futures away, so the unit has to be bought again)
 """
 from __future__ import annotations
 
@@ -40,6 +43,10 @@ class CallConfig:
     cost_frac: float = 0.01
     commission: float = 2.50
     point_value: float = 20.0
+    exercise_cost: float = 0.0   # USD per contract when an expiring call is in the money and the unit
+                                 # is still held (re-buying the futures that assignment takes away)
+    scale_ref: float | None = None   # if set: commission, min_cost_pts and exercise_cost are quoted at
+                                     # this futures level and scale with F (fees as a share of notional)
 
     def label(self):
         k = "ATM" if self.strike == "atm" else f"{self.delta*100:.0f}-delta"
@@ -65,8 +72,14 @@ def black76_delta(F, K, T, r, sig):
 
 
 class VolSurface:
-    def __init__(self, vxn: pd.Series, irx: pd.Series, cfg: CallConfig):
+    def __init__(self, vxn: pd.Series, irx: pd.Series, cfg: CallConfig, term: pd.Series | None = None,
+                 term_fill: float = 1.0, skew_scale: float = 1.0):
+        """term: optional daily factor on the ATM vol (e.g. VIX9D / VIX for weekly options), used
+        from the previous day; term_fill before the series starts.  skew_scale multiplies the skew."""
         self.vxn, self.irx, self.cfg = vxn.sort_index(), irx.sort_index(), cfg
+        self.term = None if term is None else term.dropna().sort_index()
+        self.term_fill, self.skew_scale = term_fill, skew_scale
+        self._atm = {}
 
     def _prev(self, s, ts):
         d = ts.tz_convert(ET).normalize().tz_localize(None)
@@ -74,14 +87,21 @@ class VolSurface:
         return float(s.iloc[max(i, 0)])
 
     def atm(self, ts):
-        return self.cfg.vxn_to_atm * self._prev(self.vxn, ts) / 100.0
+        if ts in self._atm:
+            return self._atm[ts]
+        a = self.cfg.vxn_to_atm * self._prev(self.vxn, ts) / 100.0
+        if self.term is not None:
+            d = ts.tz_convert(ET).normalize().tz_localize(None)
+            a *= self.term_fill if d <= self.term.index[0] else self._prev(self.term, ts)
+        self._atm[ts] = a
+        return a
 
     def rate(self, ts):
         return self._prev(self.irx, ts) / 100.0
 
     def sigma(self, ts, F, K):
         a = self.atm(ts)
-        return max(0.4 * a, a - self.cfg.skew * math.log(K / F))
+        return max(0.4 * a, a - self.cfg.skew * self.skew_scale * math.log(K / F))
 
 
 def strike_for(F, T, r, vs: VolSurface, ts, cfg: CallConfig):
@@ -114,7 +134,8 @@ def overlay(trades: pd.DataFrame, segments: list, vs: VolSurface, cfg: CallConfi
             K = strike_for(F, T, r, vs, ts, cfg)
             prem = black76_call(F, K, T, r, vs.sigma(ts, F, K))
             n_sold += 1
-            cost_usd += (max(cfg.min_cost_pts, cfg.cost_frac * prem)) * pv + cfg.commission
+            sc = F / cfg.scale_ref if cfg.scale_ref else 1.0
+            cost_usd += (max(cfg.min_cost_pts * sc, cfg.cost_frac * prem)) * pv + cfg.commission * sc
             expiry = ts + pd.Timedelta(days=cfg.days)
             if expiry < t1:                                  # expires while the unit is held: roll
                 i = closes.index.searchsorted(expiry)
@@ -127,6 +148,8 @@ def overlay(trades: pd.DataFrame, segments: list, vs: VolSurface, cfg: CallConfi
                 intrinsic = max(F_exp - K, 0.0)
                 pnl_pts += prem - intrinsic
                 settled += intrinsic
+                if intrinsic > 0 and expiry < t1:
+                    cost_usd += cfg.exercise_cost * (F_exp / cfg.scale_ref if cfg.scale_ref else 1.0)
                 F, ts = F_exp, expiry
                 if expiry >= t1:
                     break
@@ -135,7 +158,8 @@ def overlay(trades: pd.DataFrame, segments: list, vs: VolSurface, cfg: CallConfi
             remaining = max(cfg.days - tau, 0.0) / 365.0
             F1 = float(t.exit)
             back = black76_call(F1, K, remaining, vs.rate(t1), vs.sigma(t1, F1, K))
-            cost_usd += (max(cfg.min_cost_pts, cfg.cost_frac * back)) * pv + cfg.commission
+            sc = F1 / cfg.scale_ref if cfg.scale_ref else 1.0
+            cost_usd += (max(cfg.min_cost_pts * sc, cfg.cost_frac * back)) * pv + cfg.commission * sc
             pnl_pts += prem - back
             break
         out.append((t.Index, pnl_pts * pv - cost_usd, pnl_pts * pv, cost_usd, n_sold))
