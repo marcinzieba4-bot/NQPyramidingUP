@@ -247,10 +247,10 @@ def patch_strategies(html, c):
     html = re.sub(r"\n// NQRecoveryPyramid-begin.*?// NQRecoveryPyramid-end", "", html, flags=re.S)
     desc = (f"Buys MNQ only after NQ has fallen at least 5% and won back 70% of the fall, adds a unit at every further +1% with a 1% stop "
             f"on each, and sells everything at +20%; next to it, a quarterly 3-month at-the-money put, delta-hedged once NQ is 5% under "
-            f"the strike. Backtest {c['start'][:4]}&ndash;{c['end'][:4]} at tastytrade costs, per {c['account'] / 1e3:.0f}k account: "
+            f"the strike. Backtest {c['start'][:4]}&ndash;{c['end'][:4]} at tastytrade costs, per ${c['account'] / 1e3:.0f}k account: "
             f"${c['profit_per_year']:,.0f} a year ({c['return_pct']:.1f}%), Calmar {c['calmar']:.2f}, max drawdown &#8722;{c['max_dd_pct']:.0f}%. "
             f'<a href="{BASE}status/" class="text-vr-gold">What is on now &#8594;</a>')
-    block = (f'\n// NQRecoveryPyramid-begin: {NAME} (TradFI, replaces the Tactical Plays placeholder). Pages: {BASE} (+status/). '
+    block = (f'\n// NQRecoveryPyramid-begin: {NAME} (TradFI, in the former placeholder slot). Pages: {BASE} (+status/). '
              f'Rendered by NQPyramidingUP src/site_pages.py + src/deploy_site.py.\n'
              f'_CONTENT["{ID}"] = \'<div class="mb-10"><div class="flex items-center gap-2 mb-4"><span class="w-6 h-px bg-vr-gold"></span>'
              '<span class="text-vr-gold text-xs font-semibold tracking-widest uppercase">TradFI Strategy</span></div>'
@@ -282,7 +282,8 @@ def fetch(path):
 def verify(c):
     checks = {"/": [f"sd-pfval-{ID}", NAME], "/index.txt": [f"sd-pfval-{ID}"],
               "/strategies/": [f'data-strategy="{ID}"', f'_CONTENT["{ID}"]', "!Tactical Plays"],
-              BASE: ["Every trade", "How it works"], BASE + "status/": ["Indicators we are waiting on", c["asof"]],
+              BASE: ["Every trade", "How it works"],
+              BASE + "status/": ["Indicators we are waiting on", datetime.strptime(c["asof"], "%Y-%m-%d").strftime("%b %-d, %Y")],
               BASE + "trades.csv": ["entry_time"], "/data/strategy_desk.json": [ID]}
     ok = True
     for path, marks in checks.items():
@@ -310,8 +311,11 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--dry-dir", default=None)
     ap.add_argument("--no-verify", action="store_true")
+    ap.add_argument("--verify-only", action="store_true", help="only check the live site")
     a = ap.parse_args()
     c = json.load(open(os.path.join(a.book, "desk.json")))
+    if a.verify_only:
+        sys.exit(0 if verify(c) else 1)
     s3 = session().client("s3")
     get = lambda k: s3.get_object(Bucket=BUCKET, Key=ROOT + k)["Body"].read().decode("utf-8")  # noqa: E731
     card = card_tree(c)
@@ -342,7 +346,7 @@ def main():
             print("backed up", k)
         except s3.exceptions.ClientError:
             print("new file", k)
-        full = ctype + ("; charset=utf-8" if ctype.startswith("text/") else "")
+        full = ctype + ("; charset=utf-8" if ctype in ("text/html", "text/csv") else "")   # index.txt stays text/x-component
         s3.put_object(Bucket=BUCKET, Key=ROOT + k, Body=body.encode("utf-8"), ContentType=full,
                       CacheControl="public, max-age=60, must-revalidate")
         print("uploaded", k)

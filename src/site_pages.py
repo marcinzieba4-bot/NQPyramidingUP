@@ -104,6 +104,13 @@ def esc(s):
     return html.escape(str(s))
 
 
+OUTCOME = {"cancelled (new low)": "new low", "closed at year end": "year end"}
+
+
+def outcome(o):
+    return esc(OUTCOME.get(o, o))
+
+
 def day(s):
     return pd.Timestamp(s).strftime("%b %-d, %Y")
 
@@ -336,16 +343,16 @@ def build_report(B, trades):
     # ---- trades
     out.append("<h2>Every trade</h2>")
     cps = B["campaigns"]
-    crow = [[c["year"], c["start"], c["end"], lvl(c["wave_high"]), lvl(c["wave_low"]), pct(-c["pullback_pct"]),
-             lvl(c["start_price"]), lvl(c["target"]), c["entries"], c["stopouts"], c["max_units"], esc(c["outcome"]),
+    crow = [[c["start"], c["end"], lvl(c["wave_high"]), lvl(c["wave_low"]), pct(-c["pullback_pct"]),
+             lvl(c["start_price"]), lvl(c["target"]), c["entries"], c["stopouts"], c["max_units"], outcome(c["outcome"]),
              span(c["pnl_usd"], usd(c["pnl_usd"]))] for c in reversed(cps)]
     oc = B["pyramid_summary"]["outcomes"]
     out.append(f'<div class="panel"><h3>Pyramid campaigns ({len(cps)})</h3>'
-               f'<p class="note">Outcomes: {", ".join(f"{v} {esc(k)}" for k, v in oc.items())}. Prices are NQ-equivalent levels of the backtest series '
-               f'(the rolled contract, within a few points of the front month at the time). Newest first. '
-               f'<a href="{BASE}campaigns.csv">campaigns.csv</a></p>'
-               + table(["Year", "Start", "End", "Swing high", "Wave low", "Pullback", "Entry level", "Target", "Units bought",
-                        "Stop-outs", "Max units", "Outcome", "P&amp;L"], crow, "tmax", left=(11,)) + "</div>")
+               f'<p class="note">Outcomes: {", ".join(f"{v} {outcome(k)}" for k, v in oc.items())} (new low = cancelled when NQ broke the wave low; '
+               f'year end = sold at the December close). Units = units bought, stops = stop-outs, max held = most units held at once. Prices are NQ-equivalent levels of the backtest series (the rolled contract, within a '
+               f'few percent of the front month at the time). Newest first. <a href="{BASE}campaigns.csv">campaigns.csv</a></p>'
+               + table(["Start", "End", "Swing high", "Wave low", "Pullback", "Entry", "Target", "Units",
+                        "Stops", "Max held", "Outcome", "P&amp;L"], crow, "tmax", left=(10,)) + "</div>")
     years = sorted({t[0] for t in trades}, reverse=True)
     opts = "".join(f'<option value="{y}">{y}</option>' for y in years)
     out.append(f'<div class="panel"><h3>Pyramid unit trades ({ts_["n"]:,}, about {ts_["per_year"]:.0f} a year)</h3>'
@@ -357,7 +364,8 @@ def build_report(B, trades):
                f'profit factor {ts_["profit_factor"]:.2f}. Exits: ' +
                ", ".join(f'{v["n"]} {esc(k)} ({usd(v["pnl"])})' for k, v in ts_["by_reason"].items()) + ".</p></div>")
     pq = B["put_quarters"]
-    prow = [[r["entry"], r["expiry"], lvl(r["strike"]), lvl(r["nq_at_expiry"]), f'×{r["size_x"]:.2f}', usd(r["notional"]),
+    prow = [[r["entry"], r["expiry"], lvl(r["strike"]), lvl(r["nq_at_expiry"]) + (" now" if r["status"] == "open" else ""),
+             f'×{r["size_x"]:.2f}', usd(r["notional"]),
              f'{r["mnq_puts"]:.1f}', usd(r["premium"]), span(r["hedge_pnl"], usd(r["hedge_pnl"])), esc(r["outcome"]),
              span(r["pnl"], usd(r["pnl"]))] for r in reversed(pq)]
     out.append(f'<div class="panel"><h3>Put quarters ({len(pq)}, 2 units)</h3>'
@@ -394,7 +402,7 @@ lineChart('cRoll',D.roll.map(r=>r[0]),[{label:'5-year Calmar',data:D.roll.map(r=
 const sel=document.getElementById('ySel'),tb=document.getElementById('tBody'),ys=document.getElementById('ySum');
 function money(v){const c=v>0?'pos':(v<0?'neg':'');return '<span class="'+c+'">'+fu0(v)+'</span>';}
 function lv(v){return Math.round(v).toLocaleString('en-US');}
-function show(y){const rows=D.trades.filter(t=>String(t[0])===String(y));let s=0;tb.innerHTML=rows.map(t=>{s+=t[10];return '<tr><td>'+t[3]+'</td><td>'+t[2]+'</td><td>'+lv(t[4])+'</td><td>'+lv(t[5])+'</td><td>'+t[6]+'</td><td>'+lv(t[7])+'</td><td class="l">'+t[8]+'</td><td>'+t[9]+'</td><td>'+money(t[10])+'</td></tr>';}).join('');
+function show(y){const rows=D.trades.filter(t=>String(t[0])===String(y)).sort((a,b)=>a[3]<b[3]?-1:a[3]>b[3]?1:a[2]-b[2]);let s=0;tb.innerHTML=rows.map(t=>{s+=t[10];return '<tr><td>'+t[3]+'</td><td>'+t[2]+'</td><td>'+lv(t[4])+'</td><td>'+lv(t[5])+'</td><td>'+t[6]+'</td><td>'+lv(t[7])+'</td><td class="l">'+t[8]+'</td><td>'+t[9]+'</td><td>'+money(t[10])+'</td></tr>';}).join('');
 ys.innerHTML=rows.length+' trades, '+money(s);}
 sel.addEventListener('change',()=>show(sel.value));show(sel.value);
 </script>""")
@@ -407,11 +415,11 @@ def pyramid_text(P, cfg):
     st = P["code"]
     if st == "seek":
         return (f"No units. NQ is {pct(P['off_high_pct'])} from its swing high of {lvl(P['swing_high_fm'])}. "
-                f"A close-to-close fall to {lvl(P['arm_level_fm'])} ({pct(P['to_arm_pct'])}) arms the next wave.")
+                f"A trade at or below {lvl(P['arm_level_fm'])} ({pct(P['to_arm_pct'])}, 5% under the high) arms the next wave.")
     if st == "armed":
         return (f"No units. NQ fell {P['pullback_pct']:.1f}% from {lvl(P['swing_high_fm'])} to {lvl(P['wave_low_fm'])}. "
-                f"Entry: buy 2 MNQ on a buy-stop at <b>{lvl(P['entry_level_fm'])}</b> ({pct(P['to_entry_pct'])} from the last close), "
-                f"then 2 more at every +1%. If NQ breaks {lvl(P['wave_low_fm'])} first, the low moves down and the entry level drops with it "
+                f"Entry: buy {P['mnq_per_unit']} MNQ on a buy-stop at <b>{lvl(P['entry_level_fm'])}</b> ({pct(P['to_entry_pct'])} from the last close), "
+                f"then {P['mnq_per_unit']} more at every +1%. If NQ breaks {lvl(P['wave_low_fm'])} first, the low moves down and the entry level drops with it "
                 f"({cfg['retrace']*100:.0f}% of the new range).")
     return (f"Campaign since {P['campaign_start']}: {P['n_units']} units ({P['mnq_held']} MNQ) from a starting level of "
             f"{lvl(P['start_level_fm'])}. Next add at {lvl(P['next_add_fm'])} ({pct(P['to_next_add_pct'])}); nearest stop "
@@ -419,12 +427,19 @@ def pyramid_text(P, cfg):
             f"({pct(P['to_target_pct'])}); the campaign is cancelled below {lvl(P['wave_low_fm'])}.")
 
 
+def calls_state(P, C):
+    """'on': gate open and units held; 'gate': gate open but nothing to write against; 'off'."""
+    if not C["sell"]:
+        return "off"
+    return "on" if P["code"] == "active" else "gate"
+
+
 def signal_text(B):
     P, Q, C = B["live"]["pyramid"], B["live"]["puts"], B["live"]["calls"]
     if P["code"] == "seek":
         a = f"Pyramid flat · arms at {lvl(P['arm_level_fm'])} ({pct(P['to_arm_pct'])})"
     elif P["code"] == "armed":
-        a = f"Pyramid armed · buy 2 MNQ at {lvl(P['entry_level_fm'])} ({pct(P['to_entry_pct'])})"
+        a = f"Pyramid armed · buy {P['mnq_per_unit']} MNQ at {lvl(P['entry_level_fm'])} ({pct(P['to_entry_pct'])})"
     else:
         a = f"Pyramid long {P['mnq_held']} MNQ · next add {lvl(P['next_add_fm'])} · stop {lvl(P.get('nearest_stop_fm'))}"
     if Q["open"]:
@@ -434,7 +449,7 @@ def signal_text(B):
         b = "no put open"
     nr = Q["next_roll"]
     c = f"roll {pd.Timestamp(nr['date']).strftime('%b %-d')} at ×{nr['size_x']:.1f}"
-    d = "weekly calls " + ("ON" if C["sell"] else "off")
+    d = {"on": "weekly calls ON", "gate": "call gate open, no units", "off": "weekly calls off"}[calls_state(P, C)]
     return " · ".join([a, b, c, d])
 
 
@@ -453,12 +468,15 @@ def build_status(B):
             "active": '<span class="pill on">LONG</span>'}[P["code"]]
     put_pill = ('<span class="pill alert">ITM · HEDGED</span>' if Q["hedged"] else
                 '<span class="pill watch">ITM</span>' if Q["moneyness_pct"] < 0 else '<span class="pill on">OTM</span>')
-    calls_pill = '<span class="pill on">ON</span>' if C["sell"] else '<span class="pill off">OFF</span>'
+    cs = calls_state(P, C)
+    calls_pill = {"on": '<span class="pill on">ON</span>', "gate": '<span class="pill watch">GATE OPEN</span>',
+                  "off": '<span class="pill off">OFF</span>'}[cs]
     pv = perf["book"]
     out.append('<div class="grid">' + "".join([
         tile("Pyramid", pill, esc(P["text"])),
         tile("Put sleeve", put_pill, f"{pd.Timestamp(Q['expiry']).strftime('%b %-d')} put, strike {lvl(Q['strike'])}, ×{Q['size_x']:.2f}"),
-        tile("Weekly calls", calls_pill, f"model IV {C['model_ratio']:.2f} × VXN vs {C['gate']:.2f} gate"),
+        tile("Weekly calls", calls_pill, f"model IV {C['model_ratio']:.2f} × VXN vs {C['gate']:.2f} gate"
+             + ("; no units to write against" if cs == "gate" else "")),
         tile(f"{yr} to date", span(pv["ytd"]["pct"], pct(pv["ytd"]["pct"], 2)), f"{usd(pv['ytd']['usd'], True)} on {kusd(B['account'])}"),
         tile("Quarter to date", span(pv["qtd"]["pct"], pct(pv["qtd"]["pct"], 2)), usd(pv["qtd"]["usd"], True)),
         tile("Month to date", span(pv["mtd"]["pct"], pct(pv["mtd"]["pct"], 2)), usd(pv["mtd"]["usd"], True)),
@@ -475,9 +493,13 @@ def build_status(B):
     out.append(f'<p><b>Puts:</b> short {Q["mnq_puts"]:.1f} MNQ-equivalent puts, strike {lvl(Q["strike"])}, sold {day(Q["entry"])} '
                f'for {usd(Q["premium"])}, expiring {day(Q["expiry"])} ({Q["days_left"]} days). NQ is {pct(Q["moneyness_pct"])} from the strike; '
                f'{put_line(Q)}. Quarter P&amp;L so far {span(Q["pnl_to_date"], usd(Q["pnl_to_date"]))}.</p>')
-    out.append(f'<p><b>Weekly calls:</b> off unless the 20-delta weekly MNQ call trades at {C["gate"]:.2f} × VXN or more. '
-               f'VXN {C["vxn"]:.1f}, VIX9D/VIX {C["vix9d_vix"]:.2f}; the model puts the 20-delta weekly call at about {C["model_ratio"]:.2f} × VXN. '
-               f'Check the real chain before selling.</p></div>')
+    ctxt = {"on": f'on: sell one 20-delta weekly MNQ call per MNQ held ({P.get("mnq_held", 0)} calls) each week, while the call trades at '
+                  f'{C["gate"]:.2f} × VXN or more.',
+            "gate": f'the gate is open, but the pyramid holds no units, so there is nothing to sell against. If a campaign starts while '
+                    f'it is open, sell one 20-delta weekly MNQ call per MNQ held.',
+            "off": f'off: they are sold only while the 20-delta weekly MNQ call trades at {C["gate"]:.2f} × VXN or more.'}[cs]
+    out.append(f'<p><b>Weekly calls:</b> {ctxt} VXN {C["vxn"]:.1f}, VIX9D/VIX {C["vix9d_vix"]:.2f}; the model puts the 20-delta weekly '
+               f'call at about {C["model_ratio"]:.2f} × VXN (gate {C["gate"]:.2f}). Check the real chain before selling.</p></div>')
 
     # ---- indicators
     out.append("<h2>Indicators we are waiting on</h2><div class=\"panel\">")
@@ -509,7 +531,7 @@ def build_status(B):
                f'{nr["atm_iv"]*100:.1f}% implied vol ({nr["premium_pct"]:.1f}% of the strike). The size is set at the roll from the '
                f'December put\'s final result.</p>')
     out.append(f'<p><b>Weekly-call gate</b> — sell 20-delta weekly calls against pyramid units only at {C["gate"]:.2f} × VXN or more; '
-               f'model estimate now {C["model_ratio"]:.2f}.</p>')
+               f'model estimate now {C["model_ratio"]:.2f}' + (" (open, but no units held)" if cs == "gate" else "") + '.</p>')
     out.append(gauge(0.6, 1.0, C["model_ratio"], C["gate"], "0.60 × VXN", "1.00 × VXN"))
     out.append("</div>")
 
@@ -529,17 +551,17 @@ def build_status(B):
     # ---- this year's trades
     out.append(f"<h2>Trades in {yr}</h2>")
     camps = B["live"]["campaigns_this_year"]
-    crow = [[c["start"], c["end"], lvl(c["start_price"] * L["front_month_ratio"]), c["entries"], c["stopouts"], c["max_units"],
-             esc(c["outcome"]), span(c["pnl_usd"], usd(c["pnl_usd"]))] for c in camps]
+    crow = [[c["start"], c["end"], lvl(c["start_price"]), c["entries"], c["stopouts"], c["max_units"],
+             outcome(c["outcome"]), span(c["pnl_usd"], usd(c["pnl_usd"]))] for c in camps]
     if P["code"] == "active":
-        crow.append([P["campaign_start"], "open", lvl(P["start_level_fm"]), P["entries"], P["stopouts"], P["max_units"],
+        crow.append([P["campaign_start"], "open", lvl(P["start_level"]), P["entries"], P["stopouts"], P["max_units"],
                      "running", span(P["campaign_pnl"], usd(P["campaign_pnl"]))])
     out.append('<div class="panel"><h3>Pyramid campaigns</h3>' + (table(
         ["Started", "Ended", "Entry level", "Units bought", "Stop-outs", "Max units", "Outcome", "P&amp;L"], crow, left=(6,))
         if crow else '<p class="note">None yet this year.</p>'))
     tr = B["live"]["trades_this_year"]
     trow = [[t["entry_time"], t["level"], lvl(t["entry"]), lvl(t["stop"]), t["exit_time"], lvl(t["exit"]), esc(t["reason"]), t["mnq"],
-             span(t["pnl_usd"], usd(t["pnl_usd"]))] for t in reversed(tr)]
+             span(t["pnl_usd"], usd(t["pnl_usd"]))] for t in sorted(tr, key=lambda t: (t["entry_time"], t["level"]), reverse=True)]
     out.append(f'<h3>Unit trades ({len(tr)})</h3>' + table(
         ["Bought (ET)", "Level", "Entry", "Stop", "Sold (ET)", "Exit", "Reason", "MNQ", "P&amp;L"], trow, "tmax", left=(6,)) +
         '<p class="note">Unit prices are the backtest\'s NQ-equivalent series (the rolled contract), not today\'s front month.</p></div>')
@@ -552,7 +574,7 @@ def build_status(B):
     # ---- what's next
     nxt = []
     if P["code"] == "armed":
-        nxt.append(f"Keep a buy-stop for 2 MNQ at {lvl(P['entry_level_fm'])}; when it fills, place the 1% stop and the next buy-stop 1% higher.")
+        nxt.append(f"Keep a buy-stop for {P['mnq_per_unit']} MNQ at {lvl(P['entry_level_fm'])}; when it fills, place its 1% stop and the next buy-stop 1% higher.")
     elif P["code"] == "seek":
         nxt.append(f"Nothing to place until NQ falls to {lvl(P['arm_level_fm'])}; then the entry level is the low + 70% of the fall.")
     else:

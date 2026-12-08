@@ -1,0 +1,22 @@
+{
+ "name": "NQ Recovery Pyramid",
+ "sub": "Recovery pyramid on MNQ \u00b7 quarterly ATM put sleeve",
+ "base": "/Strategies/NQRecoveryPyramid/",
+ "asof": "2026-12-07",
+ "year": "2026",
+ "ytd": 36.1,
+ "qtd": -5.6,
+ "mtd": 0.0,
+ "next": "2026-12-18",
+ "signal": "Pyramid armed \u00b7 buy 2 MNQ at 29,736 (+12.3%) \u00b7 Dec put 29,888 ITM, hedged \u00b7 roll Dec 18 at \u00d72.1 \u00b7 call gate open, no units",
+ "return_pct": 17.3185,
+ "sharpe": 0.6924,
+ "max_dd_pct": 45.3575,
+ "calmar": 0.3818,
+ "profit_per_year": 77933.0455,
+ "max_dd": 204108.6321,
+ "account": 450000.0,
+ "start": "2008-01-02",
+ "end": "2026-12-07",
+ "put_units": 2
+}

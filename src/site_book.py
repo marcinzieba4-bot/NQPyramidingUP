@@ -132,18 +132,18 @@ def open_units(eng, price):
 def pyramid_state(eng, cfg, price, ratio):
     """What the pyramid holds and the price levels it is waiting for (model and front-month NQ terms)."""
     fm = lambda x: None if x is None else float(x) * ratio  # noqa: E731
+    mnq = lambda p: max(1, round(cfg.unit_notional / (p * cfg.point_value) / cfg.lot))  # noqa: E731  MNQ per unit
     s = dict(code=eng.state, text=STATE_TEXT[eng.state], price=price, price_fm=fm(price),
              swing_high=eng.H, swing_high_fm=fm(eng.H))
     if eng.state == SEEK:
         arm = eng.H * (1 - cfg.pullback)
         s.update(arm_level=arm, arm_level_fm=fm(arm), to_arm_pct=(arm / price - 1) * 100,
-                 off_high_pct=(price / eng.H - 1) * 100)
+                 off_high_pct=(price / eng.H - 1) * 100, mnq_per_unit=mnq(arm))
     elif eng.state == ARMED:
         T = eng.L + cfg.retrace * (eng.H - eng.L)
         s.update(wave_low=eng.L, wave_low_fm=fm(eng.L), entry_level=T, entry_level_fm=fm(T),
                  to_entry_pct=(T / price - 1) * 100, pullback_pct=(1 - eng.L / eng.H) * 100,
-                 off_high_pct=(price / eng.H - 1) * 100,
-                 entry_if_new_low=None)
+                 off_high_pct=(price / eng.H - 1) * 100, mnq_per_unit=mnq(T))
     else:
         c = eng.camp
         tgt = eng.target()
@@ -156,6 +156,7 @@ def pyramid_state(eng, cfg, price, ratio):
                  wave_high=c["wave_high"], pullback_pct=c["pullback_pct"],
                  campaign_start=str(c["start"].tz_convert(ET).date()), entries=c["entries"],
                  stopouts=c["stopouts"], max_units=c["max_units"], units=units, n_units=len(units),
+                 mnq_per_unit=round(eng.pv / 2.0),
                  mnq_held=sum(u["mnq"] for u in units),
                  open_pnl=sum(u["open_pnl"] for u in units),
                  campaign_pnl=eng.cash - c["cash0"] + sum((price - u["basis"]) * eng.pv for u in eng.units.values()),
@@ -425,6 +426,10 @@ def main():
     # --- pyramid
     pyr = run_pyramid(segments, metas, PYR_CFG)
     eng = pyr["engine"]
+    if len(pyr["campaigns"]):           # the engine's label predates the +20% version
+        pyr["campaigns"]["outcome"] = pyr["campaigns"]["outcome"].replace(
+            "+12% target", f"+{PYR_CFG.take_profit * 100:g}% target")
+    pyr["trades"]["reason"] = pyr["trades"]["reason"].replace({"cancel": "new low", "end": "year end"})
     nqf = ctx["nqf"]["close"]
     ratio = float(nqf.loc[:asof].iloc[-1]) / pyr["last_close"]
     print(f"pyramid done ({time.time() - t0:.0f}s): {len(pyr['trades'])} closed unit trades, "
