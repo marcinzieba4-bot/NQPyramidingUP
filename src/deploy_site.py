@@ -1,5 +1,6 @@
-"""Publish NQ Recovery Pyramid on the ZembiHF site (S3 s3bucketmz/veerock-site/static behind CloudFront),
-in the TradFI slot that held the "Tactical Plays" placeholder.
+"""Publish the QQQ Recovery Book (page id nq-recovery-pyramid, first published as "NQ Recovery Pyramid" on MNQ)
+on the ZembiHF site (S3 s3bucketmz/veerock-site/static behind CloudFront), in the TradFI slot that held the
+"Tactical Plays" placeholder.
 
   python3 -I src/site_book.py ... && python3 -I src/site_pages.py --book results/site    # rebuild
   python3 -I src/deploy_site.py --book results/site --dry-run   # patched files to --dry-dir, nothing uploaded
@@ -34,7 +35,7 @@ from datetime import datetime, timezone
 import boto3
 
 BUCKET, ROOT, DIST, HOST = "s3bucketmz", "veerock-site/static/", "E15IJW4438D21G", "https://zembihf.xyz"
-ID, NAME, BASE, DIR = "nq-recovery-pyramid", "NQ Recovery Pyramid", "/Strategies/NQRecoveryPyramid/", "Strategies/NQRecoveryPyramid"
+ID, NAME, BASE, DIR = "nq-recovery-pyramid", "QQQ Recovery Book", "/Strategies/NQRecoveryPyramid/", "Strategies/NQRecoveryPyramid"
 AFTER_HOME, AFTER_TXT = "longshort-ivskew", "defensivebook"     # our card goes after this one
 CARD_CLASS = "rounded-2xl border border-vr-border bg-vr-card p-7 flex flex-col"
 BTN_CLASS = ("px-3.5 py-1.5 rounded-full text-[13px] font-medium border transition-colors strat-btn whitespace-nowrap "
@@ -245,9 +246,10 @@ def patch_strategies(html, c):
         assert a > 0, "Tactical Plays card start not found"
     html = html[:a] + card + html[match_div(html, a):]
     html = re.sub(r"\n// NQRecoveryPyramid-begin.*?// NQRecoveryPyramid-end", "", html, flags=re.S)
-    desc = (f"Buys MNQ only after NQ has fallen at least 5% and won back 70% of the fall, adds a unit at every further +1% with a 1% stop "
-            f"on each, and sells everything at +20%; next to it, a quarterly 3-month at-the-money put, delta-hedged once NQ is 5% under "
-            f"the strike. Backtest {c['start'][:4]}&ndash;{c['end'][:4]} at tastytrade costs, per ${c['account'] / 1e3:.0f}k account: "
+    desc = (f"Buys QQQ shares only after the Nasdaq-100 has fallen at least 5% and won back 70% of the fall, adds a unit at every "
+            f"further +1% with a 1% stop on each, and sells everything at +20%; next to it, quarterly 3-month at-the-money QQQ puts, "
+            f"delta-hedged with QQQ shares once QQQ is 5% under the strike. Both sleeves are one net QQQ position in one tastytrade "
+            f"account. Backtest {c['start'][:4]}&ndash;{c['end'][:4]} at tastytrade costs and QQQ carry, per ${c['account'] / 1e3:.0f}k account: "
             f"${c['profit_per_year']:,.0f} a year ({c['return_pct']:.1f}%), Calmar {c['calmar']:.2f}, max drawdown &#8722;{c['max_dd_pct']:.0f}%. "
             f'<a href="{BASE}status/" class="text-vr-gold">What is on now &#8594;</a>')
     block = (f'\n// NQRecoveryPyramid-begin: {NAME} (TradFI, in the former placeholder slot). Pages: {BASE} (+status/). '

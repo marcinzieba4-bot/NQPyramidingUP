@@ -6,41 +6,80 @@ All dollar figures are for **1 unit = 1 NQ contract ($20 per point)**. **For MNQ
 
 **Start here:** [Trading it at tastytrade, together with the put selling](#trading-it-at-tastytrade-together-with-the-put-selling) checks whether the Calmar holds up with real costs and option prices. [Which version is best? Sized properly](#which-version-is-best-sized-properly-100k-per-unit-no-reinvestment) compares every version at a constant $100k per unit (Calmar ratio and the account size you need). The chosen version with 20-delta calls is in [The chosen version with 20-delta calls](#the-chosen-version-with-20-delta-calls-sized-at-100k-per-unit).
 
-**Live:** the chosen book (recovery pyramid + 2 units of quarterly puts on one $450k account) is published as **NQ Recovery Pyramid** on the ZembiHF site; see [NQ Recovery Pyramid on the ZembiHF site](#nq-recovery-pyramid-on-the-zembihf-site).
+**Live:** the chosen book is published as **QQQ Recovery Book** on the ZembiHF site. It is the recovery pyramid in QQQ shares plus 2 units of quarterly QQQ puts, held as one net QQQ position in one $450k tastytrade account. See [QQQ Recovery Book on the ZembiHF site](#qqq-recovery-book-on-the-zembihf-site).
 
 **Also:** a version that only starts the pyramid when NQ recovers from a 5% pullback is in [Only trading recoveries from 5% pullbacks](#only-trading-recoveries-from-5-pullbacks). The same strategy over 2008 to 2026, with variants and covered calls, is in [2008 to 2026](#2008-to-2026-recovery-entries-variants-and-covered-calls). A breakout version (beat the 1-year high after a 3% pullback, +5% target, 0.5% steps) is in [Breakout entries](#breakout-entries-beating-the-1-year-high-after-a-3-pullback). Entering at 30% of the rebound, with 20-delta calls, is in [Recovery entries at 30%](#recovery-entries-at-30-of-the-rebound-with-20-delta-calls).
 
-## NQ Recovery Pyramid on the ZembiHF site
+## QQQ Recovery Book on the ZembiHF site
 
-The book recommended in the next section, under one name, in the TradFI group of [zembihf.xyz/strategies](https://zembihf.xyz/strategies/?s=nq-recovery-pyramid), where it replaced the "Tactical Plays" placeholder:
+This is the book recommended in the next section, moved from MNQ to QQQ. Both sleeves now trade one instrument in one tastytrade account. It sits in the TradFI group of [zembihf.xyz/strategies](https://zembihf.xyz/strategies/?s=nq-recovery-pyramid), where it replaced the "Tactical Plays" placeholder. The page id and URLs are kept from the first, MNQ version, which was published as "NQ Recovery Pyramid".
 
-* **Full report:** [zembihf.xyz/Strategies/NQRecoveryPyramid/](https://zembihf.xyz/Strategies/NQRecoveryPyramid/) covers the rules, the P&L and drawdown charts, year-by-year and monthly tables, risk and robustness statistics, and every trade (43 campaigns, 1,508 unit trades, 75 put quarters), with CSV downloads.
-* **What is on now:** [zembihf.xyz/Strategies/NQRecoveryPyramid/status/](https://zembihf.xyz/Strategies/NQRecoveryPyramid/status/) shows YTD / QTD / MTD, the positions, this year's trades and the indicators the book is waiting on. The card on the [main page](https://zembihf.xyz/) links here.
+* **Full report:** [zembihf.xyz/Strategies/NQRecoveryPyramid/](https://zembihf.xyz/Strategies/NQRecoveryPyramid/) covers the rules, the P&L, drawdown and net-position charts, year-by-year and monthly tables, risk and robustness statistics, and a QQQ vs MNQ comparison. It also lists every trade of both sleeves in one ledger (39 campaigns, 1,318 unit trades, 75 put quarters), with CSV downloads.
+* **What is on now:** [zembihf.xyz/Strategies/NQRecoveryPyramid/status/](https://zembihf.xyz/Strategies/NQRecoveryPyramid/status/) shows:
+  * YTD / QTD / MTD;
+  * the positions and the net QQQ position;
+  * this year's trades;
+  * the indicators the book is waiting on.
+
+  The card on the [main page](https://zembihf.xyz/) links here.
+
+**Why QQQ at tastytrade:** Admirals offers no listed options, only CFDs, so the put sleeve cannot live there. QQQ shares and QQQ options trade in the same tastytrade account, and the put hedge is then simply a sale of the pyramid's shares.
 
 **One set** = 1 pyramid unit + 2 put units on a $450k tastytrade account:
 
-* **Pyramid:** the 5% pullback / 70% retrace / +1% steps / 1% stops / +20% reset version. 1 unit is $100k of NQ in whole MNQ (2 MNQ today), at tastytrade fees, with no weekly calls.
-* **Puts:** the quarterly 3-month ATM put of [Nq3MPutSelling](https://github.com/marcinzieba4-bot/Nq3MPutSelling), recovery-sized and delta-hedged once NQ is 5% under the strike.
+* **Pyramid:** the 5% pullback / 70% retrace / +1% steps / 1% stops / +20% reset version, in QQQ shares.
+  * 1 unit is $100k of QQQ (138 shares today), with no weekly calls.
+  * QQQ stop orders only work in regular hours (9:30-16:00 ET). So the engine sees regular-hours bars only, and a gap through a level fills at the open.
+  * Costs: $0 commission, 0.15 bp per side for regulatory fees, 0.5 index point of slippage.
+* **Puts:** the quarterly 3-month ATM-forward put of [Nq3MPutSelling](https://github.com/marcinzieba4-bot/Nq3MPutSelling) on QQQ options.
+  * Recovery-sized and rounded to whole contracts of 100 shares.
+  * Delta-hedged with QQQ shares once the index is 5% under the strike.
+  * Fees: $1 a contract to open (at most $10 a leg), $0 to close, plus about $0.25 per contract for clearing and regulatory fees.
+* **One position:** the account holds the pyramid's shares minus the put hedge. Only that net position pays carry:
+  * QQQ's 0.20% expense ratio on a long;
+  * margin interest at T-bills + 2.5% on whatever a long borrows beyond $450k (tastytrade's flat rate is 6.75% today);
+  * the T-bill rate on a net short, because short proceeds earn nothing.
+
+  Margin is portfolio margin, modelled as 15% of the net position plus 10% of the put notional. Reg T would cap the pyramid at about 8 of its up to 19 units.
 * **Year boundary:** each calendar year runs on its own. Open units are sold at the December close.
 
 **Backtest, 2 Jan 2008 to 7 Dec 2026, per set** (`results/site/book.json`):
 
-| | Book | Pyramid | Puts (2 units) |
-|---|---|---|---|
-| Profit per year | $77,933 (17.3% of $450k) | $58,708 | $19,225 |
-| Worst drawdown | -$204,109 (Sep-Nov 2020) | -$210,373 | -$48,433 |
-| Calmar | 0.38 | 0.28 | 0.40 |
-| Sharpe (daily) | 0.69 | 0.57 | 0.80 |
-| Losing years | 7 of 19 (worst 2018: -$113,237) | 6 of 19 | 4 of 19 |
-| 2026 to date | +$162,437 (+36.1%) | +$163,977 | -$1,540 |
+| | Book (QQQ) | Pyramid | Puts (2 units) | Same rules on MNQ |
+|---|---|---|---|---|
+| Profit per year | $78,466 (17.4% of $450k) | $65,787 | $19,062 | $77,933 |
+| Worst drawdown | -$200,999 (Aug 2018 - Oct 2019) | -$218,699 | -$48,134 | -$204,109 |
+| Calmar | 0.39 | 0.30 | 0.40 | 0.38 |
+| Sharpe (daily) | 0.71 | 0.64 | 0.80 | 0.69 |
+| Losing years | 8 of 19 (worst 2018: -$128,938) | 7 of 19 | 4 of 19 | 7 of 19 |
+| Peak capital in use (margin + drawdown) | $383,816 | $377,502 | $214,221 | $302,744 |
+| 2026 to date | +$157,163 (+34.9%) | +$165,213 | -$3,157 | +$162,437 |
 
-Calmar by half: 0.36 in 2008-2017 and 0.48 in 2017-2026. The rolling 5-year Calmar has a median of 0.41 and ranges from -0.05 to 0.77. A block bootstrap gives a Calmar of 0.13 / 0.39 / 0.71 at the 5th / 50th / 95th percentile, and 1 path in 20 has a drawdown beyond -$336k. Peak capital in use (margin + drawdown) was $302,703.
+The Pyramid and Puts columns are before carry.
 
-**Live state at the 7 Dec 2026 close** (front-month NQ 26,491):
+* **Carry:** -$120,819 over the 19 years (-$6.4k a year), counted in the book. With the sleeves in separate accounts it would have been -$124,019, so netting saved only $3.2k. The pyramid held shares while the hedge was short on just 7% of days.
+* **Pyramid, QQQ vs MNQ:** the QQQ pyramid made $1,245,318 against $1,111,313 on MNQ, with 1,318 unit trades instead of 1,508. That is because its stops only trade in regular hours. This helped most in 2024 (+$57k), 2015 (+$48k) and 2025 (+$34k) and hurt most in 2010 (-$12k).
+* **Net effect:** QQQ ends level with MNQ, but needs about $80k more peak capital because portfolio margin is 15% against about 7% for futures.
 
-* **Pyramid: armed, flat.** NQ fell 21.6% from 31,792 to 24,938. The buy-stop for 2 MNQ is at 29,736 (+12.3%). A break of 24,938 lowers it.
-* **Put:** the Dec-18 put (strike 29,888, ×1.29) is in the money and has been delta-hedged since 2 Nov. On 18 Dec 2026, sell the March 2027 put at about ×2.05 (about 7.7 MNQ puts).
+Robustness:
+
+* Calmar by half: 0.33 in 2008-2017 and 0.49 in 2017-2026.
+* The rolling 5-year Calmar has a median of 0.41 and ranges from -0.04 to 0.95.
+* A block bootstrap gives a Calmar of 0.14 / 0.40 / 0.77 at the 5th / 50th / 95th percentile.
+* 1 path in 20 has a drawdown beyond -$325k.
+
+**Live state at the 7 Dec 2026 close** (QQQ $644.16):
+
+* **Pyramid: armed, flat.** QQQ fell 21.6% from $773.07 to $606.40.
+  * The buy-stop for 138 shares is at $723.07 (+12.3%), with the next unit at $730.30.
+  * A break of $606.40 lowers both.
+  * If the buy-stop does not fill by 31 Dec, the wave is dropped at the year end.
+* **Puts:** 4 Dec-18 $727 puts (×1.29) are 11.4% in the money. They have been hedged since 2 Nov and the hedge is short 396 shares.
+* **Net position:** short 396 QQQ ($255k). Carry is about $10.8k a year at the T-bill rate.
+* **18 Dec:** the puts are assigned (400 shares bought at $727.39), which closes the hedge. Then sell 6 March 2027 puts near $650 (×2.05, about $23k of premium).
 * **Weekly calls:** the gate is open (model 0.86 × VXN against a 0.80 gate). Nothing is held to write calls against.
+
+**Check before trading:** EU retail accounts may be blocked from buying US-listed ETFs such as QQQ (PRIIPs: no key information document). QQQ options are not affected. If the shares are blocked, the fallback is MNQ (the comparison column) or an index CFD for the pyramid, in a second account.
 
 **Updating the site** (data paths as in [Reproduce](#reproduce); the put study repository is cloned next to this one):
 
@@ -60,7 +99,7 @@ AWS_Key=... AWS_Pass=... python3 -I src/deploy_site.py --book results/site --dry
 AWS_Key=... AWS_Pass=... python3 -I src/deploy_site.py --book results/site
 ```
 
-`site_book.py` runs to the last completed session (or `--asof`) and writes `book.json`, `trades.csv`, `campaigns.csv`, `put_quarters.csv` and `daily.csv`. `site_pages.py` renders both pages and `desk.json`. `deploy_site.py` does the rest:
+`site_book.py` runs to the last completed session (or `--asof`; it needs `QQQ_1d.csv`, from `src/fetch_yahoo.py`). It runs the QQQ book and the MNQ version for comparison, then writes `book.json`, `trades.csv`, `campaigns.csv`, `put_quarters.csv` and `daily.csv`. `site_pages.py` renders both pages and `desk.json`. `deploy_site.py` does the rest:
 
 * backs up every live file it changes to `veerock-site/backups/`;
 * uploads the pages and CSVs;
@@ -886,7 +925,7 @@ The Dukascopy download (about 3,500 small files) throttles. The script retries a
 | `src/run_sizing.py` | Every version at $100k per unit (no reinvestment): Calmar ranking, drawdowns, daily equity |
 | `src/run_tastytrade.py` | The chosen version at tastytrade costs (whole MNQ, fees, option spreads, weekly implied vol), the weekly-call break-even, and the combination with the put study, with bootstrap and rolling robustness checks |
 | `src/run_variant.py` | Any recovery setting on 2008–2026 in one command: both modes, neighbours, 20-delta calls with a pricing stress test |
-| `src/site_book.py`, `src/site_pages.py`, `src/deploy_site.py` | NQ Recovery Pyramid on the ZembiHF site: the book run to the last session with its live state, the two pages, and the backed-up, idempotent deploy |
+| `src/site_book.py`, `src/site_pages.py`, `src/deploy_site.py` | QQQ Recovery Book on the ZembiHF site (first published as NQ Recovery Pyramid on MNQ): the book run to the last session with its live state and the MNQ comparison, the two pages, and the backed-up, idempotent deploy |
 | `results/site/` | `book.json`, `daily.csv`, `trades.csv`, `campaigns.csv`, `put_quarters.csv`, `desk.json` and the rendered pages under `Strategies/NQRecoveryPyramid/` |
 | `src/breakout_backtest.py`, `src/run_breakout.py` | 1-year-high breakout version: rules (with self-tests), runner, variants and grid |
 | `src/options_overlay.py`, `src/calls_sensitivity.py` | Covered-call overlay (Black-76 priced from VXN, with self-tests) and its stress test |

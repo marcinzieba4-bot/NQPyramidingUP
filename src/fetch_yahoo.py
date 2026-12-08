@@ -48,7 +48,8 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     end = (pd.Timestamp(a.end) + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
     daily = [("NQ=F", "NQ_F"), ("^NDX", "NDX"), ("^IRX", "IRX"), ("^VXN", "VXN"),
-             ("^VIX", "VIX"), ("^VIX9D", "VIX9D")]       # VIX9D / VIX: weekly-option term structure
+             ("^VIX", "VIX"), ("^VIX9D", "VIX9D"),       # VIX9D / VIX: weekly-option term structure
+             ("QQQ", "QQQ")]                             # the ETF the site book trades (shares + options)
     if a.only:
         want = set(a.only.split(","))
         daily = [d for d in daily if d[1] in want]
