@@ -54,10 +54,14 @@ def hf_year(hf, ndx, nqf, year, rolled, last_date=None):
     return bars, meta
 
 
-def load_segments(years, dukascopy_csv, histdata_csv, hf_dir, yahoo_dir):
+def load_segments(years, dukascopy_csv, histdata_csv, hf_dir, yahoo_dir, last_date=None):
+    """last_date (optional) caps the data, e.g. at the last completed session."""
     ndx = load_yahoo(yahoo_dir, "NDX")
     nqf = load_yahoo(yahoo_dir, "NQ_F")
     irx = load_yahoo(yahoo_dir, "IRX")
+    if last_date is not None:
+        cap = pd.Timestamp(last_date)
+        ndx, nqf, irx = ndx[ndx.index <= cap], nqf[nqf.index <= cap], irx[irx.index <= cap]
     rolled = rolled_nq_points(nqf, ndx)
     duk = load_cfd(dukascopy_csv)
     last_date = min(ndx.index[-1], duk.index[-1].tz_convert(ET).normalize().tz_localize(None))
